@@ -253,6 +253,23 @@ def day_filter(date: str) -> dict:
                     {"property": "제목", "title": {"does_not_contain": "위클리"}}]}
 
 
+def is_sell(r: dict) -> bool:
+    """매도 계열 의견 (Sell·매도·UnderPerform 등 ─ 네이버 opinionType 기준). 연간 몇 건 안 되는 드문 신호."""
+    return r["category"] == "company" and (r.get("opinion_type") or "").lower() in ("sell", "strongsell")
+
+
+def sell_callout(reports: list, urls: dict):
+    """매도 의견이 있으면 빨간 박스 1개, 없으면 None."""
+    sells = [r for r in reports if is_sell(r)]
+    if not sells:
+        return None
+    rich = B.rt("매도 의견  ", bold=True)
+    for i, r in enumerate(sells):
+        rich += (B.rt(" · ") if i else []) + B.rt(subject(r), bold=True, link=urls.get(rkey(r)))
+        rich += B.rt(f" ({r['broker']}, {r.get('opinion') or '매도'})")
+    return B.callout(rich, "🚨", "red_background")
+
+
 def highlight_table(reports: list, urls: dict):
     """종목분석 전체를 목표가 기준으로 분류 (네이버 직전 목표가 = 마지막 공개 리포트 대비) → 표 1개.
 
@@ -261,8 +278,9 @@ def highlight_table(reports: list, urls: dict):
     comp = [r for r in reports if r["category"] == "company"]
     by = defaultdict(list)
     for r in comp:
-        by[tp_group(r)].append(r)
+        by["매도" if is_sell(r) else tp_group(r)].append(r)
     groups = [
+        ("🚨 매도 의견", by["매도"]),
         ("🔺 목표가 상향", sorted(by["상향"], key=lambda r: -r["goal_change_pct"])),
         ("🔻 목표가 하향", sorted(by["하향"], key=lambda r: r["goal_change_pct"])),
         ("➖ 목표가 유지", by["유지"]),
@@ -296,6 +314,9 @@ def briefing_blocks(date: str, reports: list, digest: dict, urls: dict) -> list:
     stats = " · ".join(f"{CATEGORY_KO[c]} {n}" for c, n in counts.items())
     if digest:
         out.append(B.callout(B.rt(digest["headline"], bold=True), "📌", "yellow_background"))
+    sell = sell_callout(reports, urls)
+    if sell:
+        out.append(sell)  # 드문 신호라 헤드라인 바로 아래에 눈에 띄게
     out.append(B.para(B.rt(f"총 {len(reports)}건  ({stats})", color="gray")))
 
     if digest:
