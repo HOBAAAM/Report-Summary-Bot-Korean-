@@ -100,7 +100,8 @@ def week_title(start: str, end: str) -> str:
     s = Date.fromisoformat(start)
     monday = s - timedelta(days=s.weekday())
     nth = (monday.day - 1) // 7 + 1
-    return f"{monday.month}월 {nth}주차 위클리 ({start[5:].replace('-', '/').lstrip('0')}~{end[5:].replace('-', '/').lstrip('0')})"
+    md = lambda d: f"{Date.fromisoformat(d).month}/{Date.fromisoformat(d).day}"  # noqa: E731
+    return f"{monday.month}월 {nth}주차 위클리 ({md(start)}~{md(end)})"
 
 
 def load_week(start: str, end: str) -> tuple[list, list]:
